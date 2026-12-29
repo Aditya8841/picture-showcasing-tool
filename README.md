@@ -62,6 +62,20 @@ videos/
 
 Any other folder shows the pictures and how many are done, without a total.
 
+## Showing what is being made
+
+Above the picture the page says what it shows, for example **Frame making: The old television**, with the shot number, the time in the video and the frame number. The name always belongs to the picture on screen.
+
+To give your shots names, put a `scenes.json` in the video's folder with each name and the second it starts:
+
+```json
+[["Door", 0], ["TV", 10.1], ["Lamp", 14.5]]
+```
+
+This counts 24 pictures per second, starting at picture 0. For another speed, write `{"fps": 30, "shots": [["Door", 0], ["TV", 10.1]]}`. VideoHub films need nothing: their names come from `timeline.js`.
+
+Without a list, the name comes from the file or its folder: both `tv_0001.png` and `tv/0001.png` show "Tv".
+
 ## If the page does not open
 
 On macOS, read `~/.picture-showcasing-tool/watch.log`. On Linux, run `journalctl --user -u picture-showcasing-tool`. Windows and Linux support is new and has not been tested yet.

@@ -5,7 +5,7 @@ import glob, json, math, os, re, shutil, time, zlib
 DEFAULT = '~/Documents/VideoHub/films'
 PICTURE = re.compile(r'(.*?)(\d+)\.(jpe?g|png|webp)', re.I)
 SKIP = {'node_modules', 'live', '__pycache__', 'venv', 'qa', 'tmp', 'temp', 'snaps', 'thumb'}   # not the pictures of a video
-last, old = {}, {}
+last, old, plans = {}, {}, {}
 
 
 def folder():
@@ -29,20 +29,52 @@ def title(text):
     return text.replace('-', ' ').replace('_', ' ').title()
 
 
+def shots(folder):
+    """The named shots of a film: (list of (name, start second), pictures per second), or None.
+    From scenes.json, or from "shots" in timeline.js; both hold [["The old television", 10.1], ...]."""
+    for f in ('scenes.json', 'timeline.js'):
+        path = folder + '/' + f
+        try: t = os.path.getmtime(path)
+        except OSError: continue
+        if plans.get(path, (None,))[0] != t:   # read it again only when it changed
+            try:
+                with open(path, encoding='utf-8') as h: text = h.read()
+                if f == 'timeline.js': text = text.split('=', 1)[1].strip().rstrip(';')
+                d = json.loads(text); d = d if isinstance(d, dict) else {'shots': d}
+                plan = (sorted(((str(s[0]), float(s[1])) for s in d['shots']), key=lambda s: s[1]), float(d.get('fps') or 24))
+            except (OSError, ValueError, KeyError, IndexError, TypeError): plan = None
+            plans[path] = (t, plan)
+        if plans[path][1] and plans[path][1][0]: return plans[path][1]
+    return None
+
+
+def making(plan, file):
+    """What the picture shows: its shot, found by the number in its file name."""
+    m = PICTURE.fullmatch(file)
+    if not m: return {}
+    n = int(m[2])
+    if not plan: return dict(frame=n)
+    S, fps = plan; at = n / fps
+    k = max([i for i, s in enumerate(S) if s[1] <= at + 1e-6], default=0)   # a cut belongs to the shot that starts there
+    return dict(frame=n, making=S[k][0], shot=k + 1, shots=len(S), at=round(at, 2))
+
+
 def show(i, path, mark):
     """Copy the newest picture to live/, only when it changed."""
     if last.get(i) != mark:
         shutil.copyfile(path, 'live/tmp'); os.replace('live/tmp', 'live/' + i + '.jpg'); last[i] = mark
 
 
-def summary(i, name, kind, d, p, need, now):
+def summary(i, name, kind, d, p, need, now, plan=None, label=''):
     """p is a sorted list of (time, file name)."""
     recent = [t for t, _ in p if now - t < 240]
     speed = (recent[-1] - recent[0]) / (len(recent) - 1) if len(recent) > 2 else None
     ready = next((q for q in reversed(p) if now - q[0] >= 1), None)   # a newer one may still be being written
     if ready: show(i, d + '/' + ready[1], ready)
     done = min(len(p), need) if need else len(p)
-    return dict(id=i, name=name, kind=kind, done=done, need=need, idle=max(0, round(now - p[-1][0])),
+    what = making(plan, last[i][1]) if i in last else {}
+    if label and 'making' not in what: what['making'] = label
+    return dict(what, id=i, name=name, kind=kind, done=done, need=need, idle=max(0, round(now - p[-1][0])),
                 min=math.ceil((need - done) * speed / 60) if need and speed is not None else None,
                 last=last[i][1] if i in last else '', recent=sum(now - t < 1800 for t, _ in p))
 
@@ -62,7 +94,7 @@ def one(F, film, kind):
         return dict(id=i, name=title(film), kind=label, done=0, need=n, min=None, idle=round(now - os.path.getmtime(d)), last='', recent=0)
     odd = sum(int(f[2:-4]) % 2 for _, f in p); step = 2 if kind == 'proxy' and odd < .2 * len(p) else 1
     need = len(set(range(0, n, step)) | {math.ceil(c * 24 - 1e-6) for c in cuts}) if n else 0
-    return summary(i, title(film), label, d, p, need, now)
+    return summary(i, title(film), label, d, p, need, now, shots(F + '/' + film))
 
 
 def tests(F, film):
@@ -94,7 +126,15 @@ def others(F, films):
                 p = sorted((os.path.getmtime(d + '/' + f), f) for f in names)
                 if time.time() - p[-1][0] > 86400: continue
                 where = os.path.basename(F) if rel == '.' else rel.replace(os.sep, ' / ')
-                yield summary(make_id('any--' + rel + '--' + prefix), title(where), prefix.strip('_-. ') or 'Pictures', d, p, 0, time.time())
+                plan, up = None, d   # the list of shots may be next to the pictures or in a folder above
+                while not plan:
+                    plan = shots(up)
+                    if os.path.samefile(up, F): break
+                    up = os.path.dirname(up)
+                # no list: the name comes from tv_0001.png or, for plain numbers, from the folder in tv/0001.png
+                word = prefix.strip('_-. '); plain = word.lower() in ('', 'f', 'frame', 'frames', 'img', 'image', 'render', 'out', 'output')
+                label = title(os.path.basename(d) if plain else word)
+                yield summary(make_id('any--' + rel + '--' + prefix), title(where), word or 'Pictures', d, p, 0, time.time(), plan, label)
             except OSError as e: print(d, repr(e), flush=True)
 
 
