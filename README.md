@@ -72,7 +72,11 @@ To give your shots names, put a `scenes.json` in the video's folder with each na
 [["Door", 0], ["TV", 10.1], ["Lamp", 14.5]]
 ```
 
-This counts 24 pictures per second, starting at picture 0. For another speed, write `{"fps": 30, "shots": [["Door", 0], ["TV", 10.1]]}`. VideoHub films need nothing: their names come from `timeline.js`.
+This counts 24 pictures per second, starting at picture 0. For another speed, write `{"fps": 30, "shots": [["Door", 0], ["TV", 10.1]]}`. VideoHub films need no list: their shots come from `timeline.js`. When those shot titles do not say what happens, give them plain names in `scenes.json`; the times stay in `timeline.js`:
+
+```json
+{"names": {"Switched on": "Leo turns on the game console", "He plays": "Leo is playing a video game"}}
+```
 
 Without a list, the name comes from the file or its folder: both `tv_0001.png` and `tv/0001.png` show "Tv".
 

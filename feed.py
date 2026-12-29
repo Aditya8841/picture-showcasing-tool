@@ -29,23 +29,30 @@ def title(text):
     return text.replace('-', ' ').replace('_', ' ').title()
 
 
+def read_plan(path):
+    """The data in scenes.json or timeline.js, read again only when the file changed."""
+    try: t = os.path.getmtime(path)
+    except OSError: return {}
+    if plans.get(path, (None,))[0] != t:
+        try:
+            with open(path, encoding='utf-8') as h: text = h.read()
+            if path.endswith('.js'): text = text.split('=', 1)[1].strip().rstrip(';')
+            d = json.loads(text); d = d if isinstance(d, dict) else {'shots': d}
+            d['shots'] = sorted(((str(s[0]), float(s[1])) for s in d.get('shots', [])), key=lambda s: s[1])
+            d['fps'] = float(d.get('fps') or 24); d['names'] = dict(d.get('names') or {})
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e: print(path, repr(e), flush=True); d = {}
+        plans[path] = (t, d)
+    return plans[path][1]
+
+
 def shots(folder):
     """The named shots of a film: (list of (name, start second), pictures per second), or None.
-    From scenes.json, or from "shots" in timeline.js; both hold [["The old television", 10.1], ...]."""
-    for f in ('scenes.json', 'timeline.js'):
-        path = folder + '/' + f
-        try: t = os.path.getmtime(path)
-        except OSError: continue
-        if plans.get(path, (None,))[0] != t:   # read it again only when it changed
-            try:
-                with open(path, encoding='utf-8') as h: text = h.read()
-                if f == 'timeline.js': text = text.split('=', 1)[1].strip().rstrip(';')
-                d = json.loads(text); d = d if isinstance(d, dict) else {'shots': d}
-                plan = (sorted(((str(s[0]), float(s[1])) for s in d['shots']), key=lambda s: s[1]), float(d.get('fps') or 24))
-            except (OSError, ValueError, KeyError, IndexError, TypeError): plan = None
-            plans[path] = (t, plan)
-        if plans[path][1] and plans[path][1][0]: return plans[path][1]
-    return None
+    The list is "shots" in scenes.json or timeline.js: [["The old television", 10.1], ...].
+    "names" in scenes.json says in plain words what happens in a shot: {"He plays": "Leo is playing a video game"}."""
+    mine = read_plan(folder + '/scenes.json'); film = mine if mine.get('shots') else read_plan(folder + '/timeline.js')
+    if not film.get('shots'): return None
+    names = mine.get('names', {})
+    return [(names.get(n, n), t) for n, t in film['shots']], film['fps']
 
 
 def making(plan, file):
