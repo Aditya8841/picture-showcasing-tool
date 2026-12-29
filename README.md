@@ -1,38 +1,58 @@
 # Picture Showcasing Tool
 
-A live local page that shows how far a film's pictures have got while they are being drawn: pictures done, a progress bar, minutes left, and the newest picture.
+Install it once. After that, whenever a video starts being generated picture by picture, a page **opens by itself** and shows the newest picture, how many are done and, when the length is known, a progress bar and the minutes left.
 
-It needs only Python 3 (no packages to install) and never changes anything in the film folders.
+It needs only Python 3 (no packages) and never changes anything in your video folders.
 
-## Run it
+## Install
 
-Start both scripts from the same folder:
-
-```bash
-nohup python3 -u feed.py &
-```
+Download this repo (**Code > Download ZIP**, or `git clone`), open a terminal in its folder and give it the folder where your video pictures are made:
 
 ```bash
-python3 progress.py
+python3 install.py "/path/to/your/videos"
 ```
 
-Then open http://127.0.0.1:8767. The page is only reachable from your own computer.
+On Windows, use `python` instead of `python3`.
 
-## How it works
+That's all. A small watcher now runs in the background and starts again at every login. To watch another folder, run the same command with the new folder. If macOS asks whether Python may read the folder, press **Allow**.
+
+To remove it:
+
+```bash
+python3 install.py --uninstall
+```
+
+To try it without installing anything:
+
+```bash
+python3 watch.py "/path/to/your/videos"
+```
+
+## When the page opens
+
+- When a film with a `voice.json` gets its first new picture, or any other folder gets three new numbered pictures (`0001.png`, `frame_12.jpg`, `.webp` ...), up to 4 folders deep.
+- Once per video, and again if drawing starts after a pause of more than 10 minutes. It does not open a second time while the page is already open.
+- It works with any program that saves a video as numbered pictures, such as Blender. A program that writes only a finished video file (`.mp4`) makes no pictures to show.
+
+Folders named `qa`, `tmp`, `temp`, `snaps`, `thumb` and `node_modules` are skipped.
+
+You can also open the page yourself: http://127.0.0.1:8767 (or the next free number, if another program uses that one). It is only reachable from your own computer. **+ Add project** picks which videos to show.
+
+## Files
 
 | File | What it does |
 | --- | --- |
-| `feed.py` | Looks through the film folders every 3 seconds and writes `live/state.json` and the newest picture of each film. Stops by itself after about 8 hours. |
-| `progress.py` | Serves the page on port 8767. It reads only `live/`. |
+| `install.py` | Installs or removes the watcher. The installed copy lives in `~/.picture-showcasing-tool`. |
+| `watch.py` | Waits in the background and opens the page when drawing starts. |
+| `feed.py` | Finds the pictures and writes the numbers to `live/`. |
+| `progress.py` | The page itself. |
 
-On the page, **+ Add project** picks which films to show, and each one can be closed or have its picture hidden. Films that are being drawn right now appear by themselves.
+## Showing the total and the minutes left
 
-## Folder layout it expects
-
-Films are read from `~/Documents/VideoHub/films/`. To use another folder, change `F` near the top of `feed.py`.
+The tool knows how many pictures a film needs when the film has this layout (24 pictures per second):
 
 ```
-films/
+videos/
   my-film/
     voice.json        "dur" (seconds) and "cuts" (list of seconds)
     proxy/f_0001.jpg  preview pictures
@@ -40,4 +60,8 @@ films/
     qa/*.jpg          test pictures
 ```
 
-The number of pictures needed is worked out from `voice.json` at 24 pictures per second.
+Any other folder shows the pictures and how many are done, without a total.
+
+## If the page does not open
+
+On macOS, read `~/.picture-showcasing-tool/watch.log`. On Linux, run `journalctl --user -u picture-showcasing-tool`. Windows and Linux support is new and has not been tested yet.
