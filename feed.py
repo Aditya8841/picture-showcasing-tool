@@ -5,7 +5,7 @@ import glob, json, math, os, re, shutil, time, zlib
 DEFAULT = '~/Documents/VideoHub/films'
 PICTURE = re.compile(r'(.*?)(\d+)\.(jpe?g|png|webp)', re.I)
 SKIP = {'node_modules', 'live', '__pycache__', 'venv', 'qa', 'tmp', 'temp', 'snaps', 'thumb'}   # not the pictures of a video
-last, old, plans = {}, {}, {}
+last, old, plans, lists = {}, {}, {}, {}
 
 
 def folder():
@@ -72,16 +72,28 @@ def show(i, path, mark):
         shutil.copyfile(path, 'live/tmp'); os.replace('live/tmp', 'live/' + i + '.jpg'); last[i] = mark
 
 
+def all_frames(i, d, p, plan, now):
+    """Write live/<id>.frames, the list of every finished picture in film order, for the strip on the page."""
+    done = [(t, f) for t, f in p if now - t >= 1]   # a newer one may still be being written
+    mark = (d, len(done), done[-1] if done else None, plan and (tuple(plan[0]), plan[1]))
+    if lists.get(i) == mark: return
+    F = sorted([int(PICTURE.fullmatch(f)[2]), f, int(t * 1000)] for t, f in done)
+    with open('live/tmp3', 'w', encoding='utf-8') as h:
+        json.dump(dict(dir=os.path.abspath(d), files=F, shots=plan[0] if plan else [], fps=plan[1] if plan else None), h)
+    os.replace('live/tmp3', 'live/' + i + '.frames'); lists[i] = mark
+
+
 def summary(i, name, kind, d, p, need, now, plan=None, label=''):
     """p is a sorted list of (time, file name)."""
     recent = [t for t, _ in p if now - t < 240]
     speed = (recent[-1] - recent[0]) / (len(recent) - 1) if len(recent) > 2 else None
     ready = next((q for q in reversed(p) if now - q[0] >= 1), None)   # a newer one may still be being written
     if ready: show(i, d + '/' + ready[1], ready)
+    all_frames(i, d, p, plan, now)
     done = min(len(p), need) if need else len(p)
     what = making(plan, last[i][1]) if i in last else {}
     if label and 'making' not in what: what['making'] = label
-    return dict(what, id=i, name=name, kind=kind, done=done, need=need, idle=max(0, round(now - p[-1][0])),
+    return dict(what, strip=1, id=i, name=name, kind=kind, done=done, need=need, idle=max(0, round(now - p[-1][0])),
                 min=math.ceil((need - done) * speed / 60) if need and speed is not None else None,
                 last=last[i][1] if i in last else '', recent=sum(now - t < 1800 for t, _ in p))
 

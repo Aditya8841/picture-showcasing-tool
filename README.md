@@ -66,6 +66,8 @@ Any other folder shows the pictures and how many are done, without a total.
 
 Above the picture the page says what it shows, for example **Frame making: The old television**, with the shot number, the time in the video and the frame number. The name always belongs to the picture on screen.
 
+Below the picture is a strip with every finished frame side by side. Move the mouse over the strip, or along the bar above it, to see each frame big with its name. Choose one scene in the list to see only its frames. Move the mouse away and the newest picture comes back.
+
 To give your shots names, put a `scenes.json` in the video's folder with each name and the second it starts:
 
 ```json
